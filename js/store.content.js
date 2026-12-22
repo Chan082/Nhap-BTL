@@ -66,7 +66,7 @@ window.SV = window.SV || {};
 
   /* ------------------ Tư liệu nhân vật & video theo mốc ---------------- */
   function materialsFor(grade, eventId) {
-    return state.materials.filter((m) => (!grade || Number(m.grade) === Number(grade)) && (!eventId || m.eventId === eventId));
+    return state.materials.filter((m) => (!m.status || m.status === 'approved') && (!grade || Number(m.grade) === Number(grade)) && (!eventId || m.eventId === eventId));
   }
   function saveMaterial(teacherId, data) {
     if (!data.title || !data.title.trim()) return { error: 'Nhập tên tư liệu.' };
@@ -82,7 +82,8 @@ window.SV = window.SV || {};
       save();
       return { material: m };
     }
-    const m = { id: uid('m'), type: data.type || 'person', title: data.title.trim(), eventId: data.eventId, grade: Number(data.grade) || 10, summary: data.summary || '', url: data.url || '', imageUrl: data.imageUrl || '', teacherId: teacherId, createdAt: now() };
+    const actor = userById(teacherId) || {}, byStudent = actor.role === 'student';
+    const m = { status: byStudent ? 'pending' : 'approved', authorId: byStudent ? actor.id : undefined, id: uid('m'), type: data.type || 'person', title: data.title.trim(), eventId: data.eventId, grade: Number(data.grade) || 10, summary: data.summary || '', url: data.url || '', imageUrl: data.imageUrl || '', teacherId: teacherId, createdAt: now() };
     state.materials.unshift(m);
     log((userById(teacherId) || {}).code || 'GV', 'Thêm tư liệu', m.title);
     save();
@@ -184,7 +185,7 @@ window.SV = window.SV || {};
   }
   /* Nhân vật: bản mẫu (demo) + nhân vật giáo viên thêm. Giáo viên sửa/xóa được tất cả. */
   function allFigures(opts) {
-    const list = state.figures || [];
+    const list = (state.figures || []).filter((f) => (opts && opts.all) || !f.status || f.status === 'approved');
     return opts && opts.demoOnly ? list.filter((f) => f.demo) : list;
   }
   function figureFields(data) {
@@ -203,7 +204,7 @@ window.SV = window.SV || {};
   }
   function addFigure(user, data) {
     const err = checkFigure(data); if (err) return { error: err };
-    const f = Object.assign({ id: uid('fx'), custom: true, kind: 'Nhân vật lịch sử', addedBy: user.id }, figureFields(data));
+    const f = Object.assign({ id: uid('fx'), custom: true, kind: 'Nhân vật lịch sử', addedBy: user.id }, figureFields(data), user.role === 'student' ? { status: 'pending', authorId: user.id } : {});
     state.figures.push(f);
     log(user.code, 'Thêm nhân vật', f.name);
     if (!trySave()) { state.figures.pop(); return { error: QUOTA_MSG }; }
@@ -318,6 +319,7 @@ window.SV = window.SV || {};
     (names || []).forEach((n) => {
       const al = aliasesOf(n);
       const f = (state.figures || []).find((x) => {
+        if (x.status && x.status !== 'approved') return false;
         const fa = aliasesOf(x.name);
         if (al.some((a) => fa.indexOf(a) >= 0)) return true;
         /* tên đơn lẻ (Stalin, Kennedy…) khớp từ cuối của tên đầy đủ */
@@ -328,6 +330,20 @@ window.SV = window.SV || {};
     return out;
   }
   function eventsOfLesson(lessonId) { return state.tlEvents.filter((e) => e.lessonId === lessonId).sort(sortTl); }
+  /* Khoảng năm trong một chuỗi ("1945 - 1991", "179 TCN – 938"); null nếu không đọc được */
+  function yearRange(str) {
+    const out = [];
+    String(str || '').replace(/(\d{3,4})\s*(TCN)?/g, (m, n, bc) => { out.push(bc ? -Number(n) : Number(n)); return m; });
+    if (!out.length) return null;
+    return [Math.min.apply(null, out), Math.max.apply(null, out)];
+  }
+  const overlap = (a, b) => !!a && !!b && a[0] <= b[1] && b[0] <= a[1];
+  function lessonRange(lesson) {
+    let r = yearRange(lesson.p);
+    if (!r && lesson.date) { const y = Number(String(lesson.date).slice(0, 4)); if (y) r = [y, y]; }
+    return r;
+  }
+  /* Tư liệu / nhân vật liên quan CHỈ khi trùng nhân vật, trùng thời gian hoặc trùng thời kỳ — không có danh sách mặc định */
   function relatedFigures(lesson) {
     if (!lesson) return [];
     const names = (lesson.fig || []).slice();
@@ -336,16 +352,23 @@ window.SV = window.SV || {};
   }
   function relatedArticles(lesson, user) {
     if (!lesson) return [];
-    const X = SV.EXTRA || { articleLessons: {} };
+    const X = SV.EXTRA || { articleLessons: {} }, M = SV.MORE || { periods: [] };
     const figAl = [].concat.apply([], relatedFigures(lesson).map((f) => aliasesOf(f.name))).filter((a) => a.length > 4);
-    const titleTokens = nrm(lesson.t).replace(/[()\d\-–]/g, ' ').split(' ').filter((w) => w.length > 3);
+    const lr = lessonRange(lesson);
+    const vnLesson = /Việt Nam/i.test(lesson.pl || '');
     return listArticles({ status: 'approved' }).filter((a) => {
       if (!user && !a.demo) return false;
-      if ((X.articleLessons[a.id] || []).indexOf(lesson.id) >= 0) return true;
-      if (X.articleLessons[a.id]) return false;
+      if ((X.articleLessons[a.id] || []).indexOf(lesson.id) >= 0) return true;          /* biên tập viên gắn sẵn */
       const hay = nrm(a.title + ' ' + a.summary);
-      return figAl.some((al) => hay.indexOf(al) >= 0) || titleTokens.filter((w) => hay.indexOf(w) >= 0).length >= 2;
-    }).slice(0, 4);
+      if (figAl.some((al) => hay.indexOf(al) >= 0)) return true;                           /* trùng nhân vật lịch sử */
+      if (lr) {
+        const ys = (a.title + ' ' + a.summary).match(/\b\d{3,4}\b/g) || [];
+        if (ys.some((y) => Number(y) >= lr[0] && Number(y) <= lr[1])) return true;        /* trùng thời gian */
+        const per = M.periods.find((p) => p.id === a.periodId);
+        if (vnLesson && per && overlap(lr, yearRange(per.range))) return true;             /* trùng thời kỳ */
+      }
+      return false;
+    }).slice(0, 6);
   }
   function lessonsOfFigure(fig) {
     const al = aliasesOf(fig.name);
