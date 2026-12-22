@@ -30,7 +30,7 @@ window.SV = window.SV || {};
     const key = norm(identifier);
     const u = state.users.find((x) => norm(x.email) === key || x.code === key);
     if (!u) return { error: 'Không tìm thấy tài khoản với email hoặc ID này.' };
-    if (u.password !== password) return { error: 'Mật khẩu chưa đúng.' };
+    if (u.password !== password) { log(u.code, 'Đăng nhập sai mật khẩu', u.name); return { error: 'Mật khẩu chưa đúng.' }; }
     if (u.status !== 'active') return { error: 'Tài khoản đang bị khóa. Liên hệ quản trị viên.' };
     localStorage.setItem(SESSION, u.id);
     log(u.code, 'Đăng nhập', u.name);
