@@ -33,7 +33,9 @@ Ghép 3 thư mục SV1, SV2, SV3 vào cùng một thư mục (copy đè lên nha
 - `css/p16-sv2-kesach-trochoi.css`
 - `js/app.js`
 - `js/art.js`
+- `js/contrib.js`
 - `js/data11.js`
+- `js/grants.js`
 - `js/perm.js`
 - `js/store.teacher.js`
 - `js/views.extra.js`
