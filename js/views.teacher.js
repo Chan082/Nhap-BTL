@@ -389,7 +389,7 @@
         const st = S.userById(sid);
         const nodes = rec.nodes || [], edges = rec.edges || [];
         const body = '<div class="mm-canvas" style="height:420px">' +
-          nodes.map((n) => '<div class="mm-node" style="left:' + n.x + 'px;top:' + n.y + 'px;cursor:default">' + esc(n.text) + '</div>').join('') +
+          nodes.map((n) => '<div class="mm-node" style="left:' + n.x + 'px;top:' + n.y + 'px;cursor:default">' + (SV.views.mmInner ? SV.views.mmInner(n) : esc(n.text)) + '</div>').join('') +
           '<svg class="mm-wires">' + edges.map((e2) => {
             const a = nodes.find((n) => n.id === e2.from), c = nodes.find((n) => n.id === e2.to);
             if (!a || !c) return '';
