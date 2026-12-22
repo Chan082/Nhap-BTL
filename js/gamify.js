@@ -48,16 +48,23 @@ SV.game = (function () {
     const s = stats(userId);
     return BADGES.map((b) => { const v = b.get(s); return Object.assign({}, b, { value: Math.min(v, b.need), earned: v >= b.need }); });
   }
+  /* Điểm tích cực: cộng riêng (không nằm trong EXP) khi giáo viên cấp quyền xem bài khác khối */
+  const positiveOf = (userId) => (SV.grants ? SV.grants.positiveOf(userId) : 0);
+  function positiveBanner(userId) {
+    const n = SV.grants ? SV.grants.approvedCount(userId) : 0;
+    return '<div class="pos-banner" title="Cộng riêng, không tính vào EXP"><span class="pos-ic">⭐</span><div><b>Điểm tích cực: ' + positiveOf(userId) + '</b>' +
+      '<small>' + (n ? n + ' bài khối khác được giáo viên cấp quyền xem' : 'Xin giáo viên cấp quyền xem bài khối khác để nhận thêm điểm') + '</small></div></div>';
+  }
   function earnedCount(userId) { return badgesOf(userId).filter((b) => b.earned).length; }
 
   /* Khung hiển thị huy hiệu: đã đạt sáng màu, chưa đạt mờ kèm tiến độ */
   function badgeGrid(userId, opts) {
     const esc = SV.ui.esc, list = badgesOf(userId);
     const compact = opts && opts.compact;
-    return '<div class="badge-grid' + (compact ? ' compact' : '') + '">' + list.map((b) =>
+    return positiveBanner(userId) + '<div class="badge-grid' + (compact ? ' compact' : '') + '">' + list.map((b) =>
       '<div class="ach' + (b.earned ? ' on' : '') + '" title="' + esc(b.name + ' — ' + b.desc) + '"><span class="ach-ic">' + b.icon + '</span>' +
       '<b>' + esc(b.name) + '</b><small>' + (b.earned ? 'Đã đạt' : b.value + '/' + b.need) + ' · ' + esc(b.desc) + '</small></div>').join('') + '</div>';
   }
 
-  return { EXP_LESSON, EXP_FIGURE, stats, BADGES, expOf, levelOf, badgesOf, earnedCount, badgeGrid };
+  return { EXP_LESSON, EXP_FIGURE, stats, BADGES, expOf, levelOf, badgesOf, positiveOf, earnedCount, badgeGrid };
 })();
