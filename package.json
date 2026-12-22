@@ -1,0 +1,10 @@
+{
+  "name": "su-viet-timeline",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Sử Việt — TimeLine học Lịch sử THPT (site tĩnh HTML/CSS/JS thuần, không cần build)",
+  "scripts": {
+    "start": "python -m http.server 8000",
+    "check": "node -e \"const fs=require('fs');let bad=0;for(const f of fs.readdirSync('js').filter(x=>x.endsWith('.js'))){try{new Function(fs.readFileSync('js/'+f,'utf8'))}catch(e){bad++;console.error(f+': '+e.message)}}process.exit(bad?1:0)\""
+  }
+}
