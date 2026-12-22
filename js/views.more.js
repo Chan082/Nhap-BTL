@@ -290,7 +290,7 @@
       sel('fg-role', 'Vai trò', roles.map((x) => [x, x])) +
       sel('fg-scope', 'Phạm vi lịch sử', uniq('scope').map((x) => [x, x])) +
       sel('fg-kind', 'Loại hồ sơ', uniq('kind').map((x) => [x, x])) + '</div>' +
-      (P.canManageFigures(user) ? '<div class="fig-admin"><button class="btn btn-sm btn-primary" id="fg-add">+ Thêm nhân vật</button></div>' : '') +
+      (P.canContribute(user) ? '<div class="fig-admin"><button class="btn btn-sm btn-primary" id="fg-add">+ ' + (user.role === 'student' ? 'Đề xuất nhân vật (giáo viên duyệt)' : 'Thêm nhân vật') + '</button></div>' + (user.role === 'student' ? SV.contrib.figurePanel(user) : '') : '') +
       '<p class="fig-sub" id="fg-sub"></p><div id="fg-chips" class="fig-chips"></div><div id="fg-list"></div></div>';
 
     return { html, mount(el) {
@@ -428,7 +428,7 @@
     function tabVideo() {
       const own = (fig.videos || []);
       const lessonIds = S.lessonsOfFigure(fig).map((l) => l.id);
-      const mats = (S.state.materials || []).filter((m) => m.type === 'video' && m.url && (lessonIds.indexOf(m.eventId) >= 0 || norm(m.title).indexOf(norm(String(fig.name).split(' – ')[0])) >= 0));
+      const mats = (S.state.materials || []).filter((m) => (!m.status || m.status === 'approved') && m.type === 'video' && m.url && (lessonIds.indexOf(m.eventId) >= 0 || norm(m.title).indexOf(norm(String(fig.name).split(' – ')[0])) >= 0));
       const embeds = own.map((u) => { const id = youtubeId(u); return id ? '<div class="fp-video"><iframe src="https://www.youtube.com/embed/' + id + '" title="Video về ' + esc(fig.name) + '" loading="lazy" allowfullscreen></iframe></div>' : '<div class="fp-art"><b>Video chưa phát được trong trang</b><small>Chỉ hỗ trợ video YouTube. Hãy sửa hồ sơ và dán lại đường dẫn YouTube.</small></div>'; });
       return '<section class="fp-card"><h3>Video</h3>' + (embeds.length ? embeds.join('') : '<p class="muted">Giáo viên chưa gắn video riêng cho nhân vật này.' + (canManage ? ' Bấm “Sửa hồ sơ” để thêm đường dẫn YouTube.' : '') + '</p>') +
         (mats.length ? '<h4 class="fp-h4">Video tư liệu trong thư viện</h4><div class="fp-arts">' + mats.map((m) => { const vid = youtubeId(m.url); return vid ? '<div class="fp-video"><iframe src="https://www.youtube.com/embed/' + vid + '" title="' + esc(m.title) + '" loading="lazy" allowfullscreen></iframe></div>' : '<a class="fp-art" href="#/videos" data-go><b>' + esc(m.title) + '</b><small>Xem trong mục Video tư liệu</small></a>'; }).join('') + '</div>' : '') +
@@ -548,7 +548,7 @@
           bio: g('#fe-bio'), imageUrl, source: g('#fe-src'), videos: g('#fe-vid'), storyTitle: g('#fe-st-t'), storyText: g('#fe-st-x'), keepImage: false };
         const r = fig ? S.updateFigure(fig.id, user, data) : S.addFigure(user, data);
         if (r.error) { U.toast(r.error, 'danger'); return; }
-        U.toast(fig ? 'Đã lưu nhân vật.' : 'Đã thêm nhân vật.'); close(); SV.render();
+        U.toast(fig ? 'Đã lưu nhân vật.' : (user.role === 'student' ? 'Đã gửi nhân vật cho giáo viên duyệt.' : 'Đã thêm nhân vật.')); close(); SV.render();
       });
     });
   }
