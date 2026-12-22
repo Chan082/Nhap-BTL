@@ -261,6 +261,12 @@
   /* ====================== SỔ TAY: GHI CHÚ & MINDMAP ====================== */
   const uid = (p) => p + '-' + Math.random().toString(36).slice(2, 9);
   /* Mindmap cá nhân của học sinh: node tự do kéo thả + cạnh nối, lưu theo bài */
+  /* Node mindmap: ô trên = ý chính; ô dưới gắn liền = diễn giải (nếu cần). Không có diễn giải → chỉ 1 ô (node chính) */
+  function mmInner(n) {
+    const d = String(n.detail || '').trim();
+    return '<div class="mm-main">' + esc(n.text) + '</div>' + (d ? '<div class="mm-detail">' + esc(d) + '</div>' : '');
+  }
+  SV.views = SV.views || {}; SV.views.mmInner = mmInner;
   function notebookPanel(lesson, user) {
     if (!user || user.role !== 'student') return '';
     const note = S.noteOf(user.id, lesson.id);
@@ -326,7 +332,7 @@
         const sc = typeof mmScale === 'number' ? mmScale : 1;
         canvas.innerHTML = '<div class="mm-stage" style="transform:scale(' + sc + ');transform-origin:0 0;position:absolute;left:0;top:0;min-width:1200px;min-height:900px">' +
           state_.nodes.map((n) =>
-          '<div class="mm-node' + (state_.sel === n.id ? ' sel' : '') + (state_.linkFrom === n.id ? ' from' : '') + '" data-node="' + esc(n.id) + '" style="left:' + n.x + 'px;top:' + n.y + 'px">' + esc(n.text) + '</div>').join('') +
+          '<div class="mm-node' + (state_.sel === n.id ? ' sel' : '') + (state_.linkFrom === n.id ? ' from' : '') + '" data-node="' + esc(n.id) + '" style="left:' + n.x + 'px;top:' + n.y + 'px">' + mmInner(n) + '</div>').join('') +
           '<svg class="mm-wires" style="position:absolute;left:0;top:0;width:1200px;height:900px;overflow:visible">' + state_.edges.map((e) => {
             const a = nodeById(e.from), b = nodeById(e.to);
             if (!a || !b) return '';
@@ -349,8 +355,7 @@
           nEl.addEventListener('dblclick', (ev) => {
             ev.stopPropagation();
             const n = nodeById(id); if (!n) return;
-            const text = prompt('Sửa nội dung node:', n.text || '');
-            if (text !== null) { n.text = text.trim() || n.text; draw(); }
+            editNode(n);
           });
           nEl.addEventListener('mousedown', (ev) => startDrag(ev, id));
         });
@@ -365,6 +370,17 @@
         };
         btnDel.disabled = !state_.sel;
         btnLink.disabled = !state_.sel;
+      }
+
+      function editNode(n) {
+        U.openModal('Sửa node', '<label class="label" for="mn-text">Ý chính (ô trên)</label><input class="input" id="mn-text" maxlength="80" value="' + esc(n.text || '') + '">' +
+          '<label class="label mt-16" for="mn-detail">Diễn giải (ô dưới, không bắt buộc)</label><textarea class="textarea" id="mn-detail" maxlength="300" style="min-height:90px" placeholder="Để trống nếu không cần diễn giải — node chỉ còn 1 ô.">' + esc(n.detail || '') + '</textarea>' +
+          '<div class="row-between mt-24"><button class="btn" data-close>Hủy</button><button class="btn btn-primary" id="mn-ok">Lưu</button></div>',
+          (root, close) => root.querySelector('#mn-ok').addEventListener('click', () => {
+            n.text = root.querySelector('#mn-text').value.trim() || n.text;
+            const d = root.querySelector('#mn-detail').value.trim(); if (d) n.detail = d; else delete n.detail;
+            close(); draw();
+          }));
       }
 
       function startDrag(ev, id) {
@@ -416,8 +432,10 @@
         btnLink.disabled = !state_.linkFrom;
         draw();
       });
-      btnDel.addEventListener('click', () => {
+      btnDel.addEventListener('click', async () => {
         if (!state_.sel) return;
+        const dn = nodeById(state_.sel);
+        if (!(await U.confirm({ title: 'Xóa node', message: 'Xóa node "' + (dn ? dn.text : '') + '"?', detail: 'Các mũi tên nối với node này cũng bị xóa.' }))) return;
         state_.edges = state_.edges.filter((e) => e.from !== state_.sel && e.to !== state_.sel);
         state_.nodes = state_.nodes.filter((n) => n.id !== state_.sel);
         state_.sel = null; draw();
@@ -486,7 +504,9 @@
     if (isStudent) {
       if (!myGrades.length) return { html: '<div class="wrap">' + U.pageHeader('Thư viện bài học', 'Bạn chưa vào lớp', 'Nhập mã lớp để mở sách giáo khoa đúng khối lớp của bạn.', '<a class="btn btn-primary" href="#/profile">Vào lớp bằng mã lớp</a>') + '</div>', mount() {} };
       const req = Number(params[0]);
-      if (!req || req !== myGrades[0]) return redirectView('#/library/' + myGrades[0], req ? 'Bạn chỉ xem được sách Lịch sử ' + myGrades[0] + ' của lớp mình.' : null);
+      const wantL = S.lessonById(params[1]);
+      const grantedOther = req && req !== myGrades[0] && wantL && Number(wantL.grade) === req && P.canViewLesson(user, wantL);
+      if (!grantedOther && (!req || req !== myGrades[0])) return redirectView('#/library/' + myGrades[0], req ? 'Bạn chỉ xem được sách Lịch sử ' + myGrades[0] + ' của lớp mình.' : null);
     }
     const reqGrade = Number(params[0]);
     const grade = [10, 11, 12].includes(reqGrade) ? reqGrade : null;
@@ -513,9 +533,9 @@
     let current = S.lessonById(params[1]);
     if (current && Number(current.grade) !== grade) current = null;
     if (current && !allowed(current)) {
-      return redirectView('#/library/' + grade, isGuest ? 'Bài này dành cho tài khoản đã đăng nhập.' : 'Bạn không có quyền xem bài này.');
+      return redirectView(isStudent ? '#/library/' + myGrades[0] : '#/library/' + grade, isGuest ? 'Bài này dành cho tài khoản đã đăng nhập.' : 'Bạn không có quyền xem bài này.');
     }
-    if (!current) current = gradeLessons.find(allowed) || gradeLessons[0] || null;
+    if (!current) current = gradeLessons.find(allowed) || (isStudent ? null : gradeLessons[0]) || null;
 
     const done = isStudent ? S.progressOf(user.id) : {};
     const learned = !!(current && done[current.id]);
@@ -530,7 +550,7 @@
           const locked = !allowed(l);
           return '<button class="lesson-link ' + (current && l.id === current.id ? 'active' : '') + (locked ? ' locked' : '') + '" data-lesson="' + l.id + '"' + (locked ? ' data-locked="1"' : '') + '>' +
             '<span class="n">' + esc(l.n) + '</span><span>' + esc(l.t) + '</span>' +
-            (locked ? '<span class="lock-ic" title="Đăng nhập để xem">🔒</span>' : (isStudent && done[l.id] ? '<span class="learned-ic" title="Đã học">✓</span>' : '')) + '</button>';
+            (locked ? '<span class="lock-ic" title="' + (isStudent ? 'Bấm để xin giáo viên cấp quyền xem' : 'Đăng nhập để xem') + '">🔒</span>' : (isStudent && done[l.id] ? '<span class="learned-ic" title="Đã học">✓</span>' : '')) + '</button>';
         }).join('') + '</div></div>';
     }).join('');
 
@@ -552,6 +572,7 @@
         const l = c.kind === 'lesson' ? S.lessonById(c.id) : null;
         const rel = c.link && c.link.relation ? '<small class="muted"> · ' + esc(c.link.relation) + '</small>' : '';
         if (l && allowed(l)) return '<li><a class="la-xlink" href="#/library/' + l.grade + '/' + esc(l.id) + '">' + esc(c.title) + ' <span aria-hidden="true">→</span></a> <small class="muted">Bài ' + esc(l.n) + (c.date ? ' · ' + esc(fmtYear(c.date)) : '') + '</small>' + rel + '</li>';
+        if (l && isStudent) return '<li><button class="la-xlink off" data-ask-lesson="' + esc(l.id) + '" title="Bài khối khác: bấm để xin giáo viên cấp quyền" style="background:none;border:0;padding:0;cursor:pointer">' + esc(c.title) + ' 🔒 xin xem</button> <small class="muted">Bài ' + esc(l.n) + ' · khối ' + l.grade + '</small>' + rel + '</li>';
         if (l) return '<li><span class="la-xlink off" title="Bài này thuộc quyển sách bạn chưa mở được">' + esc(c.title) + ' 🔒</span> <small class="muted">Bài ' + esc(l.n) + '</small>' + rel + '</li>';
         return '<li>' + esc(c.title) + rel + '</li>';
       };
@@ -625,7 +646,7 @@
       '<div class="lib-book-meta"><p class="kicker">Mục lục sách</p><h3>' + esc(book.title) + '</h3><p class="muted">' + esc(book.subtitle) + '</p>' +
       '<div class="lib-book-stats"><span><b>' + book.chapters.length + '</b> chủ đề</span><span><b>' + gradeLessons.length + '</b> bài học</span>' +
       (isStudent ? '<span><b id="lib-learned-count">' + gradeLessons.filter((l) => done[l.id]).length + '</b> bài đã học</span>' : '') + '</div></div></div>' +
-      '<div class="lib-layout"><div class="lib-toc">' + chapters + '</div><div>' + detail + '</div></div></div>';
+      (isStudent && SV.grants ? SV.grants.studentPanel(user) : '') + '<div class="lib-layout"><div class="lib-toc">' + chapters + '</div><div>' + detail + '</div></div></div>';
 
     const nb = (isStudent && current) ? notebookPanel(current, user) : null;
     return {
@@ -633,9 +654,12 @@
         if (nb) { const slot = el.querySelector('#notebook-slot'); if (slot) { slot.innerHTML = nb.html; nb.mount(slot); } }
         el.querySelectorAll('[data-grade]').forEach((b) => b.addEventListener('click', () => { location.hash = '#/library/' + b.dataset.grade; }));
         el.querySelectorAll('[data-lesson]').forEach((b) => b.addEventListener('click', () => {
+          if (b.dataset.locked && isStudent) { const lk = S.lessonById(b.dataset.lesson); if (lk) SV.grants.askModal(user, lk, () => SV.render()); return; }
           if (b.dataset.locked) { U.toast('Bài này dành cho tài khoản đã đăng nhập. Khách chỉ xem được bài xem thử.', 'danger'); return; }
           location.hash = '#/library/' + grade + '/' + b.dataset.lesson;
         }));
+        el.querySelectorAll('[data-ask-lesson]').forEach((b) => b.addEventListener('click', () => { const lk = S.lessonById(b.dataset.askLesson); if (lk) SV.grants.askModal(user, lk, () => SV.render()); }));
+        if (isStudent && SV.grants) SV.grants.mountStudentPanel(el, user);
         el.querySelectorAll('[data-toggle]').forEach((b) => b.addEventListener('click', () => { const l = b.parentElement.querySelector('.lesson-list'); if (l) l.style.display = l.style.display === 'none' ? '' : 'none'; }));
         if (isStudent && current && !learned) setupReadProgress(el, user, current, exp);
         const eb = el.querySelector('[data-edit]'); if (eb) eb.addEventListener('click', () => SV.views.openLessonEditor(S.lessonById(eb.dataset.edit), grade, user));
