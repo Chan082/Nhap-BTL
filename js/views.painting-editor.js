@@ -37,7 +37,8 @@
           root.querySelector('#pe-hs-form').hidden = false;
           root.querySelector('#pe-pos').textContent = Math.round(pos.x) + '% · ' + Math.round(pos.y) + '%';
         });
-        root.querySelectorAll('[data-del-hs]').forEach((b) => b.addEventListener('click', () => {
+        root.querySelectorAll('[data-del-hs]').forEach((b) => b.addEventListener('click', async () => {
+          if (!(await U.confirm({ title: 'Xóa câu hỏi', message: 'Xóa câu hỏi này khỏi tranh tương tác?' }))) return;
           S.deleteHotspot(painting.id, b.dataset.delHs); U.toast('Đã xoá câu hỏi.'); close(); openPaintingEditor(S.paintingsFor(grade).find((p) => p.id === painting.id), grade, user);
         }));
         root.querySelector('#pe-hs-add').addEventListener('click', () => {
