@@ -82,7 +82,16 @@ Xem `PHAN-CONG.md`. `store.js` được tách thành `store.core/student/teacher
 | Đường dẫn | Nội dung | Ai vào được |
 |---|---|---|
 | `#/forgot` | Quên mật khẩu: xin mã xác nhận (bản demo hiện mã ngay trên màn hình), đặt mật khẩu mới | Mọi người |
-| `#/settings` | Cài đặt: nền sáng/tối, giảm chuyển động, loại thông báo, đổi mật khẩu | Học sinh, giáo viên, quản trị viên |
-| `#/notifications` | Thông báo (suy ra từ bài tập, điểm, thảo luận, bài chờ chấm/duyệt, tài khoản), đánh dấu đã đọc, xóa có xác nhận | Học sinh, giáo viên, quản trị viên |
+| `#/settings` | Cài đặt, menu mục ở bên phải: Tài khoản, Giao diện (sáng/tối, giảm chuyển động), Thông báo (không có với quản trị viên), Mật khẩu (đổi mật khẩu, liên kết quên mật khẩu) | Học sinh, giáo viên, quản trị viên |
+| `#/notifications` | Thông báo (suy ra từ bài tập, điểm, thảo luận, bài chờ chấm/duyệt), đánh dấu đã đọc, xóa có xác nhận | Học sinh, giáo viên; quản trị viên chỉ nhận cảnh báo tài khoản bất thường và dấu hiệu bất thường của phần mềm |
 | `#/403` | Hiện tại chỗ khi đã đăng nhập nhưng sai vai trò | — |
 | `#/404` | Hiện khi đường dẫn không tồn tại | — |
+
+## Cập nhật mới
+- Thông báo quản trị viên: chỉ tài khoản bất thường và dấu hiệu bất thường của phần mềm.
+- Hướng dẫn: chỉ cách dùng của vai trò đang đăng nhập. Cài đặt: menu bên phải.
+- `grants.js` (SV2): học sinh xin xem bài khác khối → giáo viên duyệt (`#/teacher/access`) → +5 điểm tích cực (cộng riêng, hiện đầu khung thành tích).
+- `contrib.js` (SV2): học sinh thêm nhân vật / video tư liệu, chờ giáo viên duyệt (Quản lý nội dung → Duyệt bài học sinh).
+- Tư liệu liên quan chỉ hiện khi trùng nhân vật, thời gian hoặc thời kỳ.
+- Mindmap: node 2 ô (ý chính + diễn giải tùy chọn). Mọi thao tác xóa đều có hộp xác nhận.
+- Bấm logo/tên trang: về màn hình của vai trò đang đăng nhập; khách về trang chủ.
