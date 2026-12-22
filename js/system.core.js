@@ -37,7 +37,10 @@ window.SV = window.SV || {};
     grade: { label: 'Điểm & nhận xét', icon: '✅', roles: ['student', 'teacher'] },
     topic: { label: 'Thảo luận mới', icon: '💬', roles: ['student'] },
     review: { label: 'Bài đăng chờ duyệt', icon: '🔎', roles: ['teacher'] },
-    system: { label: 'Hệ thống & tài khoản', icon: '⚙', roles: ['admin'] }
+    account: { label: 'Tài khoản bất thường', icon: '👤', roles: ['admin'] },
+    anomaly: { label: 'Dấu hiệu bất thường của phần mềm', icon: '⚠', roles: ['admin'] },
+    access: { label: 'Xin xem bài khác khối', icon: '🔓', roles: ['teacher'] },
+    approved: { label: 'Kết quả xin xem bài', icon: '🔓', roles: ['student'] }
   };
   const typesOf = (role) => Object.keys(TYPES).filter((k) => TYPES[k].roles.indexOf(role) >= 0);
 
@@ -97,12 +100,45 @@ window.SV = window.SV || {};
       });
     }
 
+    if (user.role === 'teacher' && SV.contrib) {
+      const pc = SV.contrib.pendingFor(user);
+      pc.figures.forEach((f) => push('cf:' + f.id, 'review', 'Học sinh đề xuất nhân vật lịch sử', f.name, null, '#/manage/review'));
+      pc.materials.forEach((m) => push('cm:' + m.id, 'review', 'Học sinh thêm video tư liệu', m.title, null, '#/manage/review'));
+    }
+    if (user.role === 'teacher' && SV.grants) {
+      SV.grants.pendingFor(user).forEach((g) => { const s = S.userById(g.studentId), l = S.lessonById(g.lessonId);
+        push('grant:' + g.id, 'access', 'Học sinh xin xem bài khối ' + g.grade, (s ? s.name : '') + ' · ' + (l ? l.t : g.lessonId), g.createdAt, '#/teacher/access'); });
+    }
+    if (user.role === 'student' && SV.grants) {
+      SV.grants.of(user.id).filter((g) => g.status !== 'pending' && g.decidedAt && now - ms(g.decidedAt) < 30 * DAY).forEach((g) => { const l = S.lessonById(g.lessonId), ok = g.status === 'approved';
+        push('grantres:' + g.id + ':' + g.status, 'approved', ok ? 'Được cấp quyền xem bài khối ' + g.grade + ' (+' + SV.grants.POINTS + ' điểm tích cực)' : 'Yêu cầu xem bài khối ' + g.grade + ' chưa được duyệt',
+          (l ? l.t : g.lessonId) + (g.note ? ' · ' + g.note : ''), g.decidedAt, ok ? '#/library/' + g.grade + '/' + g.lessonId : '#/library'); });
+    }
     if (user.role === 'admin') {
+      /* Chỉ báo: (1) tài khoản bất thường, (2) dấu hiệu bất thường của phần mềm */
       const locked = st.users.filter((u) => u.status !== 'active');
-      if (locked.length) push('acct:locked:' + locked.length, 'system', locked.length + ' tài khoản đang bị khóa', 'Xem danh sách trong mục Tài khoản.', null, '#/admin/users');
-      const fresh = st.users.filter((u) => now - ms(u.createdAt) < 14 * DAY);
-      if (fresh.length) push('acct:new:' + fresh.length, 'system', fresh.length + ' tài khoản mới trong 14 ngày qua', 'Theo dõi ở mục Tài khoản (chế độ chỉ xem).', fresh.reduce((m, u) => (ms(u.createdAt) > ms(m) ? u.createdAt : m), fresh[0].createdAt), '#/admin/users');
-      st.logs.slice(0, 5).forEach((l) => push('log:' + l.id, 'system', l.action, (l.detail || '') + (l.actor ? ' · ' + l.actor : ''), l.at, '#/admin/logs'));
+      if (locked.length) push('acct:locked:' + locked.map((u) => u.id).join(','), 'account', locked.length + ' tài khoản đang bị khóa', locked.slice(0, 3).map((u) => u.name).join(', ') + (locked.length > 3 ? '…' : ''), null, '#/admin/users');
+      const clsIds = new Set(st.classes.map((c) => c.id));
+      st.users.filter((u) => u.role === 'student' && (!u.classId || !clsIds.has(u.classId))).forEach((u) =>
+        push('acct:noclass:' + u.id, 'account', 'Học sinh chưa thuộc lớp nào', u.name + ' · ' + (u.email || u.code), u.createdAt, '#/admin/users'));
+      const seen = {};
+      st.users.forEach((u) => { const k = String(u.email || '').trim().toLowerCase(); if (!k) return; (seen[k] = seen[k] || []).push(u); });
+      Object.keys(seen).filter((k) => seen[k].length > 1).forEach((k) => push('acct:dup:' + k, 'account', 'Email trùng ở nhiều tài khoản', k + ' · ' + seen[k].length + ' tài khoản', null, '#/admin/users'));
+      const fails = {};
+      st.logs.filter((l) => l.action === 'Đăng nhập sai mật khẩu' && now - ms(l.at) < DAY).forEach((l) => { (fails[l.actor] = fails[l.actor] || []).push(l); });
+      Object.keys(fails).filter((k) => fails[k].length >= 3).forEach((k) => push('acct:fail:' + k + ':' + fails[k].length, 'account', 'Nhập sai mật khẩu nhiều lần', k + ' · ' + fails[k].length + ' lần trong 24 giờ', fails[k][0].at, '#/admin/logs'));
+
+      st.classes.filter((c) => !c.teacherId || !st.users.some((u) => u.id === c.teacherId)).forEach((c) =>
+        push('anom:noteacher:' + c.id, 'anomaly', 'Lớp chưa có giáo viên phụ trách', 'Lớp ' + (c.name || c.id), null, '#/admin/classes'));
+      const asgIds = new Set(st.assignments.map((a) => a.id)), uIds = new Set(st.users.map((u) => u.id));
+      const orphan = st.submissions.filter((s) => !asgIds.has(s.assignmentId) || !uIds.has(s.studentId));
+      if (orphan.length) push('anom:orphan:' + orphan.length, 'anomaly', orphan.length + ' bài nộp mất liên kết dữ liệu', 'Bài nộp trỏ tới bài tập hoặc học sinh không còn tồn tại.', null, '#/admin/logs');
+      let bytes = 0;
+      try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); bytes += (k.length + (localStorage.getItem(k) || '').length) * 2; } } catch (e) {}
+      const pct = Math.round(bytes / (5 * 1024 * 1024) * 100);
+      if (pct >= 70) push('anom:quota:' + Math.floor(pct / 10), 'anomaly', 'Bộ nhớ trình duyệt gần đầy (' + pct + '%)', 'Dữ liệu lưu cục bộ sắp chạm giới hạn; hãy dọn bớt ảnh/dữ liệu lớn.', null, '#/admin/logs');
+      const errs = st.logs.filter((l) => /lỗi|error/i.test(l.action || '') && now - ms(l.at) < 7 * DAY);
+      if (errs.length) push('anom:err:' + errs.length, 'anomaly', errs.length + ' sự kiện lỗi trong 7 ngày', errs[0].action + ' · ' + (errs[0].detail || ''), errs[0].at, '#/admin/logs');
     }
     return out;
   }
