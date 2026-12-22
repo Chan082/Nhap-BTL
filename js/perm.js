@@ -67,6 +67,8 @@ SV.perm = (function () {
     return a.status === 'approved' || canEditArticle(u, a) || canReviewArticle(u, a) || u.role === 'admin';
   }
   const canManageFigures = (u) => isTeacher(u);
+  /* Học sinh được thêm nhân vật / video tư liệu, nhưng phải qua giáo viên duyệt */
+  const canContribute = (u) => !!u && (u.role === 'student' || u.role === 'teacher');
 
   /* Khối lớp được xem sách: học sinh chỉ khối của lớp mình */
   function gradesOf(u) {
@@ -76,9 +78,11 @@ SV.perm = (function () {
   function canViewLesson(u, lesson) {
     if (!lesson) return false;
     if (!u) return SV.store.isGuestLesson(lesson.id);
-    return gradesOf(u).indexOf(Number(lesson.grade)) >= 0;
+    if (gradesOf(u).indexOf(Number(lesson.grade)) >= 0) return true;
+    /* học sinh được giáo viên cấp quyền xem riêng bài khối khác */
+    return !!(SV.grants && SV.grants.has(u, lesson.id));
   }
 
   return { roleOf, roleName, isStaff, isTeacher, canView, COLUMNS, MATRIX, canSubmitArticle, publishesDirectly,
-    canReviewArticle, canEditArticle, canViewArticle, canManageFigures, teacherOwnsStudent, teacherOwnsClass, gradesOf, canViewLesson };
+    canReviewArticle, canEditArticle, canViewArticle, canManageFigures, canContribute, teacherOwnsStudent, teacherOwnsClass, gradesOf, canViewLesson };
 })();
