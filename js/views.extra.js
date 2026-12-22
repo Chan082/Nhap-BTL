@@ -14,24 +14,26 @@
   /* ======================= VIDEO TƯ LIỆU ======================= */
   function viewVideos(params, user) {
     const grade = pickGrade(user, params[0]);
+    const canAdd = P.canContribute(user), isStu = user.role === 'student';
     const canEdit = isTeacher(user);
-    const list = S.materialsFor(grade).filter((m) => m.type === 'video');
+    const mine = isStu ? SV.contrib.myMaterials(user.id).filter((m) => Number(m.grade) === grade) : [];
+    const list = S.materialsFor(grade).filter((m) => m.type === 'video').concat(mine);
     const eventLabel = (id) => { const l = S.lessonById(id); return l ? l.t : 'Bài ' + id; };
     const cards = list.map((m) => '<article class="mat-card">' +
       (m.imageUrl ? '<img class="mat-thumb" src="' + esc(m.imageUrl) + '" alt="' + esc(m.title) + '" loading="lazy">' : '<div class="mat-thumb mat-thumb-fallback">🎬</div>') +
-      '<div class="mat-body"><div class="mat-meta"><span class="pill">Video</span><span class="pill">' + esc(eventLabel(m.eventId)) + '</span></div>' +
+      '<div class="mat-body"><div class="mat-meta"><span class="pill">Video</span>' + (m.status && m.status !== 'approved' ? U.badge(m.status === 'pending' ? 'Chờ giáo viên duyệt' : 'Bị từ chối', m.status === 'pending' ? 'warning' : 'danger') : '') + '<span class="pill">' + esc(eventLabel(m.eventId)) + '</span></div>' +
       '<h3 class="mat-title">' + esc(m.title) + '</h3><p class="muted" style="font-size:14px;line-height:1.8">' + esc(m.summary || '') + '</p>' +
       '<div class="row-between mt-16" style="gap:8px;flex-wrap:wrap"><div style="display:flex;gap:8px;flex-wrap:wrap">' +
       (m.url ? '<a class="btn btn-sm btn-primary" href="' + esc(m.url) + '" target="_blank" rel="noopener">Xem video</a>' : '') +
       '<a class="btn btn-sm" href="#/library/' + m.grade + '/' + esc(m.eventId) + '">Mở bài học</a></div>' +
-      (canEdit ? '<div style="display:flex;gap:6px"><button class="btn btn-sm" data-edit-mat="' + m.id + '">Sửa</button><button class="btn btn-sm btn-danger-o" data-del-mat="' + m.id + '">Xóa</button></div>' : '') +
+      ((canEdit || (m.authorId === user.id && m.status !== 'approved')) ? '<div style="display:flex;gap:6px"><button class="btn btn-sm" data-edit-mat="' + m.id + '">Sửa</button><button class="btn btn-sm btn-danger-o" data-del-mat="' + m.id + '">Xóa</button></div>' : '') +
       '</div></div></article>').join('');
-    const html = '<div class="wrap">' + U.pageHeader('Khác · Video tư liệu', 'Video tư liệu', 'Video chọn lọc theo mốc lịch sử của từng khối.', canEdit ? '<button class="btn btn-primary" data-new-mat>+ Thêm video</button>' : '') +
+    const html = '<div class="wrap">' + U.pageHeader('Khác · Video tư liệu', 'Video tư liệu', 'Video chọn lọc theo mốc lịch sử của từng khối.' + (isStu ? ' Em có thể thêm video; video chỉ hiện với mọi người sau khi giáo viên duyệt.' : ''), canAdd ? '<button class="btn btn-primary" data-new-mat>+ Thêm video</button>' : '') +
       back + gradeTabs('#/videos', user, grade) +
       (list.length ? '<div class="grid grid-2">' + cards + '</div>' : U.empty('Chưa có video', canEdit ? 'Thêm video đầu tiên cho khối ' + grade + '.' : 'Giáo viên chưa thêm video cho khối này.')) + '</div>';
     return { html, mount(el) {
       const nb = el.querySelector('[data-new-mat]'); if (nb) nb.addEventListener('click', () => openVideoEditor(null, grade, user));
-      el.querySelectorAll('[data-edit-mat]').forEach((b) => b.addEventListener('click', () => { const m = S.state.materials.find((x) => x.id === b.dataset.editMat); if (m) openVideoEditor(m, m.grade, user); }));
+      el.querySelectorAll('[data-edit-mat]').forEach((b) => b.addEventListener('click', () => { const m = S.state.materials.find((x) => x.id === b.dataset.editMat); if (m && (canEdit || (m.authorId === user.id && m.status !== 'approved'))) openVideoEditor(m, m.grade, user); }));
       el.querySelectorAll('[data-del-mat]').forEach((b) => b.addEventListener('click', async () => {
         const m = S.state.materials.find((x) => x.id === b.dataset.delMat);
         if (!(await U.confirm({ title: 'Xóa video', message: 'Xóa video "' + (m ? m.title : '') + '"?', detail: 'Học sinh sẽ không còn thấy video này.' }))) return;
@@ -55,7 +57,7 @@
         const r = S.saveMaterial(user.id, { id: m ? m.id : null, type: 'video', grade: root.querySelector('#me-grade').value, eventId: root.querySelector('#me-event').value,
           title: root.querySelector('#me-title').value, summary: root.querySelector('#me-summary').value, url: root.querySelector('#me-url').value, imageUrl: root.querySelector('#me-img').value });
         if (r.error) { U.toast(r.error, 'danger'); return; }
-        U.toast('Đã lưu video.'); close(); SV.render();
+        U.toast(user.role === 'student' ? 'Đã gửi video cho giáo viên duyệt.' : 'Đã lưu video.'); close(); SV.render();
       });
     });
   }
