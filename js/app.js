@@ -16,7 +16,7 @@
     admin: [['#/admin', 'Tổng quan'], ['#/admin/users', 'Tài khoản'], ['#/admin/classes', 'Lớp & mã lớp'], ['#/admin/content', 'Nội dung'], ['#/teacher/assignments', 'Bài tập'], ['#/admin/logs', 'Nhật ký'], ['#/more', 'Khác']]
   };
   /* Trang con được tô sáng ở mục menu nào */
-  const NAV_OF = { games: 'more', 'timeline-game': 'more', videos: 'more', materials: 'more', figures: 'more', paintings: 'library', 'teacher/class': 'teacher/classes', 'teacher/flow': 'teacher' };
+  const NAV_OF = { games: 'more', 'timeline-game': 'more', videos: 'more', materials: 'more', figures: 'more', paintings: 'library', 'teacher/class': 'teacher/classes', 'teacher/flow': 'teacher', 'teacher/access': 'teacher' };
 
   /* Đường dẫn cũ chuyển sang mục Khác */
   const ALIAS = { materials: '#/more/documents', figures: '#/more/figures' };
@@ -44,7 +44,7 @@
     quiz: ['student'], tasks: ['student'], topics: ['student', 'teacher', 'admin'],
     games: ['student', 'teacher', 'admin'], videos: ['student', 'teacher', 'admin'], 'timeline-game': ['student', 'teacher', 'admin'],
     teacher: ['teacher'], 'teacher/classes': ['teacher'], 'teacher/class': ['teacher', 'admin'], 'teacher/flow': ['teacher'], 'teacher/assignments': ['teacher', 'admin'], 'teacher/mindmaps': ['teacher', 'admin'],
-    manage: ['teacher'],
+    manage: ['teacher'], 'teacher/access': ['teacher'],
     admin: ['admin'], 'admin/users': ['admin'], 'admin/classes': ['admin'], 'admin/content': ['admin'], 'admin/logs': ['admin']
   };
 
@@ -82,6 +82,7 @@
       case 'teacher':
         if (rest[0] === 'classes') return { fn: v.teacherClasses, params: rest.slice(1), id: 'teacher/classes' };
         if (rest[0] === 'class') return { fn: v.teacherClass, params: rest.slice(1), id: 'teacher/class' };
+        if (rest[0] === 'access') return { fn: v.teacherAccess, params: rest.slice(1), id: 'teacher/access' };
         if (rest[0] === 'flow') return { fn: v.teacherFlow, params: rest.slice(1), id: 'teacher/flow' };
         if (rest[0] === 'assignments') return { fn: v.teacherAssignments, params: rest.slice(1), id: 'teacher/assignments' };
         if (rest[0] === 'mindmaps') return { fn: v.teacherAssignments, params: Object.assign(rest.slice(1), {tab:'mindmaps'}), id: 'teacher/assignments' };
@@ -164,6 +165,7 @@
       '<button class="btn" id="fatal-reset">Đặt lại dữ liệu mẫu</button></p></div></main>';
     const rb = document.getElementById('fatal-reset');
     if (rb) rb.addEventListener('click', () => {
+      if (!window.confirm('Đặt lại toàn bộ dữ liệu về dữ liệu mẫu? Mọi thay đổi sẽ bị xóa.')) return;
       try { S.reset(); } catch (e) { try { localStorage.clear(); } catch (e2) {} }
       location.hash = '#/'; location.reload();
     });
@@ -211,9 +213,9 @@
 
     /* Sự kiện khung */
     app.querySelectorAll('[data-nav]').forEach((b) => b.addEventListener('click', () => { location.hash = b.dataset.nav; }));
-    /* Logo luôn về trang chủ */
+    /* Logo / tên trang: đã đăng nhập → về màn hình của vai trò; khách → trang giới thiệu */
     const homeBtn = app.querySelector('[data-logo-home]');
-    if (homeBtn) homeBtn.addEventListener('click', () => { location.hash = '#/'; });
+    if (homeBtn) homeBtn.addEventListener('click', () => { const cu = S.currentUser && S.currentUser(); location.hash = cu ? SV.homePath(cu) : '#/'; });
 
     /* Menu người dùng: bấm avatar/tên để mở-đóng; chọn mục thì đóng; bấm ra ngoài hoặc Esc để đóng */
     const menuToggle = app.querySelector('[data-user-menu-toggle]');
