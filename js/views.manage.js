@@ -8,7 +8,7 @@
   function viewManage(params, user) {
     const tab = TABS.some((t) => t[0] === params[0]) ? params[0] : 'docs';
     const pending = S.listArticles({ status: 'pending' }).filter((a) => P.canReviewArticle(user, a));
-    const tabs = '<div class="tabs">' + TABS.map((t) => '<a class="tab ' + (t[0] === tab ? 'active' : '') + '" href="#/manage/' + t[0] + '">' + t[1] + (t[0] === 'review' && pending.length ? ' (' + pending.length + ')' : '') + '</a>').join('') + '</div>';
+    const tabs = '<div class="tabs">' + TABS.map((t) => '<a class="tab ' + (t[0] === tab ? 'active' : '') + '" href="#/manage/' + t[0] + '">' + t[1] + (t[0] === 'review' && (pending.length + (SV.contrib ? SV.contrib.countFor(user) : 0)) ? ' (' + (pending.length + (SV.contrib ? SV.contrib.countFor(user) : 0)) + ')' : '') + '</a>').join('') + '</div>';
     let inner = '', mount = () => {};
     if (tab === 'docs') ({ inner, mount } = docs(user));
     else if (tab === 'figures') ({ inner, mount } = figures(user));
@@ -65,9 +65,9 @@
         '<p class="small muted">Gửi bởi <b>' + esc(nameOf(a.authorId)) + '</b>' + (c ? ' · lớp ' + esc(c.name) : '') + ' · ' + esc(U.fmtDateTime(a.createdAt)) + '</p></div>' + statusBadge(a.status) + '</div>' +
         '<details class="mt-8"><summary>Xem nội dung</summary><div class="review-body"><p><i>' + esc(a.summary) + '</i></p>' + (a.body || []).map((t) => '<p>' + esc(t) + '</p>').join('') + (a.source ? '<p class="small muted">Nguồn: ' + esc(a.source) + '</p>' : '') + '</div></details>' +
         (a.status === 'pending' ? '<div class="row-between mt-16"><span></span><span style="display:flex;gap:8px"><button class="btn" data-reject="' + a.id + '">Từ chối</button><button class="btn btn-primary" data-approve="' + a.id + '">Duyệt & đăng</button></span></div>' : (a.reviewNote ? '<p class="small mt-8">Lý do: ' + esc(a.reviewNote) + '</p>' : ''))); };
-    const inner = (pending.length ? '<div class="review-list">' + pending.map(row).join('') + '</div>' : U.empty('Không có bài nào chờ duyệt', 'Khi học sinh lớp bạn gửi tư liệu, bài sẽ hiện ở đây.')) +
+    const inner = (SV.contrib ? SV.contrib.reviewHtml(user) : '') + (pending.length ? '<div class="review-list">' + pending.map(row).join('') + '</div>' : U.empty('Không có bài nào chờ duyệt', 'Khi học sinh lớp bạn gửi tư liệu, bài sẽ hiện ở đây.')) +
       (rejected.length ? '<h3 class="section-title mt-24">Đã từ chối gần đây</h3><div class="review-list">' + rejected.map(row).join('') + '</div>' : '');
-    return { inner, mount(el) { SV.moreUI.bindReview(el, user); } };
+    return { inner, mount(el) { SV.moreUI.bindReview(el, user); if (SV.contrib) SV.contrib.bindReview(el, user); } };
   }
 
   function topics(user) {
