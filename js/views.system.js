@@ -95,55 +95,67 @@
   function viewSettings(params, user) {
     const cls = user.classId ? S.classById(user.classId) : null;
     const theme = SYS.currentTheme(), reduced = SYS.device().motion === 'reduced';
+    const hasNotif = SYS.typesOf(user.role).length > 0;
     const prefs = SYS.prefsOf(user);
+    const SECTIONS = [['account', 'Tài khoản', '👤'], ['appearance', 'Giao diện', '🎨']]
+      .concat(hasNotif ? [['notifications', 'Thông báo', '🔔']] : [])
+      .concat([['password', 'Mật khẩu', '🔑']]);
+    const want = params && params[0];
+    const cur = SECTIONS.some((x) => x[0] === want) ? want : 'account';
     const info = [['Họ và tên', user.name], ['Email', user.email], ['ID', user.code], ['Vai trò', U.roleLabel[user.role]]];
     if (cls) info.push(['Lớp', cls.name]);
+
+    const panels = {
+      account:
+        '<section class="card sys-card"><h2>Tài khoản</h2><dl class="kv">' + info.map((r) => '<dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1] || '—') + '</dd>').join('') + '</dl>' +
+        '<div class="sys-actions"><a class="btn btn-sm" href="#/profile">Xem hồ sơ</a><button class="btn btn-sm" id="st-logout">Đăng xuất</button></div></section>',
+      appearance:
+        '<section class="card sys-card"><h2>Giao diện</h2>' +
+        '<p class="sys-hint" id="theme-lbl">Nền màn hình (áp dụng ngay trên thiết bị này)</p>' +
+        '<div class="segmented" role="group" aria-labelledby="theme-lbl">' +
+        '<button type="button" data-theme-set="light" aria-pressed="' + (theme === 'light') + '">☀ Sáng</button>' +
+        '<button type="button" data-theme-set="dark" aria-pressed="' + (theme === 'dark') + '">🌙 Tối</button></div>' +
+        sw('st-motion', reduced, 'Giảm hiệu ứng chuyển động', 'Tắt hiệu ứng trượt, mờ dần; hữu ích nếu bạn dễ chóng mặt.') + '</section>',
+      notifications:
+        '<section class="card sys-card"><h2>Thông báo</h2><p class="sys-hint">Chọn loại thông báo hiện trong chuông và trang Thông báo.</p>' +
+        SYS.typesOf(user.role).map((t) => sw('np-' + t, prefs[t] !== false, SYS.TYPES[t].label, '')).join('') +
+        '<div class="sys-actions"><a class="btn btn-sm" href="#/notifications">Mở trang Thông báo</a></div></section>',
+      password:
+        '<section class="card sys-card"><h2>Đổi mật khẩu</h2><div id="pw-msg"></div>' +
+        '<label class="label" for="pw-cur">Mật khẩu hiện tại</label><input class="input" id="pw-cur" type="password" autocomplete="current-password">' +
+        '<label class="label" for="pw-new">Mật khẩu mới</label><input class="input" id="pw-new" type="password" autocomplete="new-password" placeholder="Tối thiểu ' + SYS.MIN_PASS + ' ký tự">' +
+        '<label class="label" for="pw-new2">Nhập lại mật khẩu mới</label><input class="input" id="pw-new2" type="password" autocomplete="new-password">' +
+        showPassToggle('pw-cur,pw-new,pw-new2') +
+        '<div class="sys-actions mt-16"><button class="btn btn-primary" id="pw-save">Cập nhật mật khẩu</button></div>' +
+        '<div class="sys-sep"><b>Quên mật khẩu hiện tại?</b><p class="sys-hint">Bạn có thể đặt lại bằng mã xác nhận gửi theo email hoặc ID.</p><a class="btn btn-sm" href="#/forgot">Quên mật khẩu</a></div></section>'
+    };
+    const menu = '<nav class="card set-menu" aria-label="Mục cài đặt"><p class="set-menu-title">Cài đặt</p>' +
+      SECTIONS.map((x) => '<a href="#/settings/' + x[0] + '" class="set-menu-item' + (x[0] === cur ? ' active' : '') + '"' + (x[0] === cur ? ' aria-current="page"' : '') + '><span aria-hidden="true">' + x[2] + '</span>' + x[1] + '</a>').join('') + '</nav>';
     const html =
       '<div class="wrap">' +
-      U.pageHeader('Cài đặt', 'Cài đặt tài khoản', 'Giao diện, thông báo và bảo mật. Thay đổi giao diện áp dụng ngay trên thiết bị này.') +
-      '<div class="sys-grid">' +
-      '<section class="card sys-card"><h2>Tài khoản</h2><dl class="kv">' + info.map((r) => '<dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1] || '—') + '</dd>').join('') + '</dl>' +
-      '<a class="btn btn-sm" href="#/profile">Xem hồ sơ</a></section>' +
-
-      '<section class="card sys-card"><h2>Giao diện</h2>' +
-      '<p class="sys-hint" id="theme-lbl">Nền màn hình</p>' +
-      '<div class="segmented" role="group" aria-labelledby="theme-lbl">' +
-      '<button type="button" data-theme-set="light" aria-pressed="' + (theme === 'light') + '">☀ Sáng</button>' +
-      '<button type="button" data-theme-set="dark" aria-pressed="' + (theme === 'dark') + '">🌙 Tối</button></div>' +
-      sw('st-motion', reduced, 'Giảm hiệu ứng chuyển động', 'Tắt hiệu ứng trượt, mờ dần; hữu ích nếu bạn dễ chóng mặt.') + '</section>' +
-
-      '<section class="card sys-card"><h2>Thông báo</h2><p class="sys-hint">Chọn loại thông báo hiện trong chuông và trang Thông báo.</p>' +
-      SYS.typesOf(user.role).map((t) => sw('np-' + t, prefs[t] !== false, SYS.TYPES[t].label, '')).join('') + '</section>' +
-
-      '<section class="card sys-card"><h2>Đổi mật khẩu</h2><div id="pw-msg"></div>' +
-      '<label class="label" for="pw-cur">Mật khẩu hiện tại</label><input class="input" id="pw-cur" type="password" autocomplete="current-password">' +
-      '<label class="label" for="pw-new">Mật khẩu mới</label><input class="input" id="pw-new" type="password" autocomplete="new-password" placeholder="Tối thiểu ' + SYS.MIN_PASS + ' ký tự">' +
-      '<label class="label" for="pw-new2">Nhập lại mật khẩu mới</label><input class="input" id="pw-new2" type="password" autocomplete="new-password">' +
-      showPassToggle('pw-cur,pw-new,pw-new2') +
-      '<div class="mt-16"><button class="btn btn-primary" id="pw-save">Cập nhật mật khẩu</button></div></section>' +
-
-      '<section class="card sys-card"><h2>Phiên đăng nhập</h2><p class="sys-hint">Đăng xuất khỏi thiết bị này.</p><button class="btn" id="st-logout">Đăng xuất</button></section>' +
-      '</div></div>';
+      U.pageHeader('Cài đặt', 'Cài đặt tài khoản', 'Tài khoản, giao diện' + (hasNotif ? ', thông báo' : '') + ' và mật khẩu. Chọn mục ở menu bên phải.') +
+      '<div class="set-layout"><div class="set-main">' + panels[cur] + '</div>' + menu + '</div></div>';
 
     return {
       html, mount(el) {
+        const on = (sel, ev, fn) => { const x = $(el, sel); if (x) x.addEventListener(ev, fn); return x; };
         el.querySelectorAll('[data-theme-set]').forEach((b) => b.addEventListener('click', () => {
           SYS.setTheme(b.dataset.themeSet);
           el.querySelectorAll('[data-theme-set]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
         }));
-        $(el, '#st-motion').addEventListener('change', (e) => SYS.setMotion(e.target.checked));
-        SYS.typesOf(user.role).forEach((t) => $(el, '#np-' + t).addEventListener('change', (e) => { SYS.setPref(user, t, e.target.checked); U.toast('Đã lưu tùy chọn thông báo.'); }));
+        on('#st-motion', 'change', (e) => SYS.setMotion(e.target.checked));
+        SYS.typesOf(user.role).forEach((t) => on('#np-' + t, 'change', (e) => { SYS.setPref(user, t, e.target.checked); U.toast('Đã lưu tùy chọn thông báo.'); }));
         bindShowPass(el);
         const save = () => {
           const r = PW.changePassword(user, $(el, '#pw-cur').value, $(el, '#pw-new').value, $(el, '#pw-new2').value);
           const box = $(el, '#pw-msg');
           if (r.error) { box.innerHTML = errLine(r.error); return; }
-          box.innerHTML = ''; ['#pw-cur', '#pw-new', '#pw-new2'].forEach((s) => { $(el, s).value = ''; });
+          box.innerHTML = ''; ['#pw-cur', '#pw-new', '#pw-new2'].forEach((q) => { $(el, q).value = ''; });
           U.toast('Đã đổi mật khẩu.');
         };
-        $(el, '#pw-save').addEventListener('click', save);
-        onEnter(['#pw-cur', '#pw-new', '#pw-new2'].map((s) => $(el, s)), save);
-        $(el, '#st-logout').addEventListener('click', () => { S.logout(); U.toast('Đã đăng xuất.'); location.hash = '#/'; SV.render(); });
+        on('#pw-save', 'click', save);
+        if ($(el, '#pw-cur')) onEnter(['#pw-cur', '#pw-new', '#pw-new2'].map((q) => $(el, q)), save);
+        on('#st-logout', 'click', () => { S.logout(); U.toast('Đã đăng xuất.'); location.hash = '#/'; SV.render(); });
       }
     };
   }
@@ -254,6 +266,7 @@
       if (!user) return '';
       const n = N.unreadCount(user);
       return '<button class="user-menu-item" data-nav="#/notifications" role="menuitem"><span class="mi">🔔</span><span>Thông báo' + (n ? ' (' + n + ')' : '') + '</span></button>' +
+        (user.role === 'teacher' && SV.grants ? '<button class="user-menu-item" data-nav="#/teacher/access" role="menuitem"><span class="mi">🔓</span><span>Yêu cầu xem bài' + (SV.grants.pendingFor(user).length ? ' (' + SV.grants.pendingFor(user).length + ')' : '') + '</span></button>' : '') +
         '<button class="user-menu-item" data-nav="#/settings" role="menuitem"><span class="mi">⚙</span><span>Cài đặt</span></button>';
     }
   });
