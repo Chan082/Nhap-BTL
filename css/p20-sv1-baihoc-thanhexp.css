@@ -29,3 +29,18 @@
 .fe-img img { flex: none; width: 90px; height: 90px; object-fit: cover; border-radius: 10px; border: 1px solid var(--line); }
 .doc-cover, .doc-img { object-fit: cover; }
 
+
+/* ===== Điểm tích cực (đầu khung thành tích) & xin xem bài khối khác ===== */
+.pos-banner{display:flex;align-items:center;gap:12px;padding:12px 14px;margin:0 0 14px;border-radius:12px;border:1px solid var(--gold,#d9a441);background:linear-gradient(90deg,rgba(217,164,65,.16),rgba(217,164,65,.04))}
+.pos-banner .pos-ic{font-size:26px;line-height:1}
+.pos-banner b{display:block;font-size:16px}
+.pos-banner small{display:block;color:var(--muted,#6b7280);font-size:12px;margin-top:2px}
+.ag-panel summary{cursor:pointer;list-style:none}
+.ag-panel summary::-webkit-details-marker{display:none}
+.ag-panel .select{min-height:38px}
+button.la-xlink.off{color:inherit;text-decoration:underline dotted;font:inherit}
+
+/* Node mindmap 2 ô gắn liền: ý chính (trên) + diễn giải (dưới, tùy chọn) */
+.mm-node{padding:0!important;overflow:hidden}
+.mm-node .mm-main{padding:8px 12px;font-weight:600}
+.mm-node .mm-detail{padding:6px 12px;border-top:1.5px solid var(--teal,#2a9d8f);background:var(--paper,#fff);font-size:12px;line-height:1.5;font-weight:400;color:var(--ink-2,#475569)}
